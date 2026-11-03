@@ -38,7 +38,12 @@ http
     try {
       await client.query('begin');
       await client.query('set local role anon');
-      const result = await client.query(sql, names.map((n) => args[n]));
+      // PostgREST と同じく、オブジェクトやオブジェクトの配列は JSON として渡す（文字列などの配列は PostgreSQL の配列）
+      const toParam = (v) =>
+        v !== null && typeof v === 'object' && (!Array.isArray(v) || v.some((x) => x !== null && typeof x === 'object'))
+          ? JSON.stringify(v)
+          : v;
+      const result = await client.query(sql, names.map((n) => toParam(args[n])));
       await client.query('commit');
       send(res, 200, result.rows[0]?.r ?? null);
     } catch (e) {

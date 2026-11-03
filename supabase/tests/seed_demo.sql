@@ -10,7 +10,7 @@ insert into public.staff (display_name, shift_name, sort_order) values
   ('アレクサンダー・ジョンソン＝ウィリアムズ', '', 9);
 
 insert into public.months (month, deadline) values
-  ('2026-11', '2026-10-25T23:59:00+09:00'),
+  ('2026-11', now() + interval '10 days'),  -- デモ用：いつ動かしても締切前にする
   ('2026-10', '2026-09-25T23:59:00+09:00');
 
 -- 締切前の 11 月：スタッフとして登録（ルールを通す）

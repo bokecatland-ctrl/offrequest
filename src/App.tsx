@@ -8,14 +8,21 @@ import { AdminPage, ADMIN_SECTIONS, type AdminSection } from './pages/admin/Admi
 import { CalendarPage } from './pages/CalendarPage';
 import { LongLeavePage } from './pages/LongLeavePage';
 import { MinePage } from './pages/MinePage';
+import { ShiftPage } from './pages/ShiftPage';
 
-type Tab = 'calendar' | 'long' | 'mine' | 'admin';
+type Tab = 'calendar' | 'shift' | 'long' | 'mine' | 'admin';
 
 const ICONS: Record<Tab, JSX.Element> = {
   calendar: (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
       <path d="M3.5 10h17M8 3v4M16 3v4" />
+    </svg>
+  ),
+  shift: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M3.5 9.5h17M3.5 14.5h17M9 4.5v15M14.5 4.5v15" />
     </svg>
   ),
   long: (
@@ -39,7 +46,7 @@ const ICONS: Record<Tab, JSX.Element> = {
   ),
 };
 
-const TAB_LABEL: Record<Tab, string> = { calendar: '希望休', long: '長期有休', mine: '自分', admin: '管理' };
+const TAB_LABEL: Record<Tab, string> = { calendar: '希望休', shift: 'シフト', long: '長期有休', mine: '自分', admin: '管理' };
 
 export function App() {
   const { status, errorMessage, staffId, adminSession, toast, reload } = useApp();
@@ -83,7 +90,7 @@ export function App() {
   }
   if (status === 'loading') return <div className="loading">読み込み中…</div>;
 
-  const tabs: Tab[] = adminSession ? ['calendar', 'long', 'admin'] : ['calendar', 'long', 'mine'];
+  const tabs: Tab[] = adminSession ? ['calendar', 'shift', 'long', 'admin'] : ['calendar', 'shift', 'long', 'mine'];
   const needName = !adminSession && !staffId;
   const adminWide = !!adminSession && wide;
 
@@ -93,6 +100,8 @@ export function App() {
     <CalendarPage />
   ) : tab === 'long' ? (
     <LongLeavePage />
+  ) : tab === 'shift' ? (
+    <ShiftPage />
   ) : tab === 'mine' ? (
     <MinePage />
   ) : (
@@ -121,7 +130,7 @@ export function App() {
       {adminWide && (
         <aside className="sidebar" aria-label="メニュー">
           <p className="sidebar-title">みんなの希望休</p>
-          {(['calendar', 'long'] as Tab[]).map((t) => (
+          {(['calendar', 'shift', 'long'] as Tab[]).map((t) => (
             <button
               type="button"
               key={t}

@@ -7,6 +7,7 @@ import type {
   LongLeave,
   MonthData,
   NameChange,
+  PublishedShift,
   NoteType,
   RequestKind,
 } from './types';
@@ -68,6 +69,8 @@ export const api = {
       p_token: token, p_device_id: deviceId, p_staff_id: staffId, p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth,
     }),
   pushUnsubscribe: (token: string, endpoint: string) => rpc('push_unsubscribe', { p_token: token, p_endpoint: endpoint }),
+
+  shift: (token: string, month: string) => rpc<PublishedShift | null>('get_shift', { p_token: token, p_month: month }),
 
   // ---- 管理者 ----
   adminLogin: (token: string, passcode: string) =>
@@ -131,6 +134,11 @@ export const api = {
     rpc<{ configured: boolean; staff_devices: number; staff_people: number; admin_devices: number; unsent: number }>(
       'admin_push_status', { p_session: session }),
   adminPushTest: (session: string, deviceId: string) => rpc('admin_push_test', { p_session: session, p_device_id: deviceId }),
+  adminShift: (session: string, month: string) =>
+    rpc<PublishedShift | null>('admin_get_shift', { p_session: session, p_month: month }),
+  adminSaveShift: (session: string, month: string, fileName: string, sheetName: string, rows: PublishedShift['rows']) =>
+    rpc('admin_save_shift', { p_session: session, p_month: month, p_file_name: fileName, p_sheet_name: sheetName, p_rows: rows }),
+  adminDeleteShift: (session: string, month: string) => rpc('admin_delete_shift', { p_session: session, p_month: month }),
   adminAudit: (session: string, limit = 200) =>
     rpc<AuditEntry[]>('admin_get_audit', { p_session: session, p_limit: limit }),
 };

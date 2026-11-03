@@ -117,3 +117,12 @@ export const NOTE_LABEL: Record<NoteType, string> = {
   shift: '出勤時間希望',
   plan: '予定あり',
 };
+
+/** 掲載したシフト表 */
+export interface PublishedShift {
+  month: string;
+  file_name?: string;
+  sheet_name?: string;
+  rows: { name: string; staff_id: string | null; cells: string[] }[];
+  updated_at: string;
+}

@@ -433,6 +433,32 @@ begin
   raise notice 'ok: 古い月を自動で隠す';
 end $$;
 
+-- シフト表の掲載
+do $$
+declare t text := current_setting('t.token'); a text := current_setting('t.admin');
+  s1 uuid := current_setting('t.s1')::uuid; r jsonb; c jsonb;
+begin
+  assert public.get_shift(t, '2026-11') is null, 'FAIL: 掲載前なのにシフト表がある';
+  perform public.push_claim('secret-secret-secret-123');
+  perform public.admin_save_shift(a, '2026-11', 'shift.xlsx', '11月',
+    jsonb_build_array(jsonb_build_object('name', 'STAFF 1', 'staff_id', s1, 'cells', to_jsonb(array_fill(''::text, array[31])))));
+  r := public.get_shift(t, '2026-11');
+  assert jsonb_array_length(r->'rows') = 1 and r->'rows'->0->>'staff_id' = s1::text, 'FAIL: シフト表が読めない';
+  c := public.push_claim('secret-secret-secret-123');
+  assert exists (select 1 from jsonb_array_elements(c) x where x->>'title' = '2026年11月のシフト表が出ました'), 'FAIL: 掲載の通知 ' || c::text;
+  perform public.admin_save_shift(a, '2026-11', 'shift2.xlsx', '11月', r->'rows');
+  c := public.push_claim('secret-secret-secret-123');
+  assert exists (select 1 from jsonb_array_elements(c) x where x->>'title' = '2026年11月のシフト表が更新されました'), 'FAIL: 差し替えの通知';
+  begin
+    perform public.admin_save_shift(a, '2026-11', 'x', 'x', '[]'::jsonb);
+    raise exception 'FAIL: 空の表を掲載できた';
+  exception when sqlstate 'P0001' then null;
+  end;
+  perform public.admin_delete_shift(a, '2026-11');
+  assert public.get_shift(t, '2026-11') is null, 'FAIL: 削除できない';
+  raise notice 'ok: シフト表の掲載';
+end $$;
+
 -- パスコード5回失敗でロック
 do $$
 declare r jsonb; i int;
