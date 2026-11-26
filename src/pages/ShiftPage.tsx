@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { dayColor } from '../lib/holidays';
 import { useApp } from '../AppContext';
 import { shiftCellClass, ShiftTable } from '../components/ShiftTable';
 import { api } from '../lib/api';
@@ -75,11 +76,10 @@ function MyShiftCalendar({ month, cells }: { month: string; cells: string[] }) {
         ))}
         {Array.from({ length: n }, (_, i) => {
           const d = dateOf(month, i + 1);
-          const w = dayOfWeek(d);
           const v = cells[i] ?? '';
           return (
             <div key={d} className={`ms-cell ${shiftCellClass(v)}${d === today ? ' today' : ''}`}>
-              <span className={`ms-num${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}`}>{parts(d).d}</span>
+              <span className={`ms-num ${dayColor(d)}`}>{parts(d).d}</span>
               {/* 「75/1000」は「/」の後ろで折り返す */}
               <span className="ms-val">{v ? v.replace(/\//g, '/\u200b') : '—'}</span>
             </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../AppContext';
 import { api } from '../lib/api';
 import { longDate } from '../lib/dates';
+import { holidayName } from '../lib/holidays';
 import { capOf, hasLongLeaveInMonth, type DayInfo } from '../lib/monthView';
 import { NOTE_LABEL, type NoteType } from '../lib/types';
 import { DayEntries } from './DayEntries';
@@ -17,7 +18,7 @@ export function DaySheet({ day, onClose }: Props) {
   if (!day || !data || !boot) return null;
   const max = capOf(day, boot.settings.max_per_day);
   const n = day.offs.length;
-  const subtitle = `希望休 ${n}/${max}${n >= max ? '・満員' : ''}${day.blocked !== null ? '・受付しない日' : ''}`;
+  const subtitle = `${holidayName(day.date) ? `${holidayName(day.date)}・` : ''}希望休 ${n}/${max}${n >= max ? '・満員' : ''}${day.blocked !== null ? '・受付しない日' : ''}`;
   return (
     <Sheet open onClose={onClose} title={longDate(day.date)} subtitle={subtitle}>
       <DaySheetBody day={day} />

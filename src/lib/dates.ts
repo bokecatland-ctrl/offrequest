@@ -1,6 +1,8 @@
 // 日付はすべて日本時間（Asia/Tokyo）で扱う。
 // 日付は 'YYYY-MM-DD'、月は 'YYYY-MM' の文字列。
 
+import { holidayName } from './holidays';
+
 export const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
 const tokyoDate = new Intl.DateTimeFormat('en-CA', {
@@ -71,16 +73,21 @@ export function monthLabel(month: string): string {
   return `${y}年${m}月`;
 }
 
-/** 11/3（火） */
-export function shortDate(date: string): string {
-  const { m, d } = parts(date);
-  return `${m}/${d}（${WEEKDAYS[dayOfWeek(date)]}）`;
+/** 曜日（祝日なら「月・祝」） */
+function dowLabel(date: string): string {
+  return WEEKDAYS[dayOfWeek(date)] + (holidayName(date) ? '・祝' : '');
 }
 
-/** 11月3日（火） */
+/** 11/3（火・祝） */
+export function shortDate(date: string): string {
+  const { m, d } = parts(date);
+  return `${m}/${d}（${dowLabel(date)}）`;
+}
+
+/** 11月3日（火・祝） */
 export function longDate(date: string): string {
   const { m, d } = parts(date);
-  return `${m}月${d}日（${WEEKDAYS[dayOfWeek(date)]}）`;
+  return `${m}月${d}日（${dowLabel(date)}）`;
 }
 
 /** 締切の表示：10/25（日）、23:59 以外は時刻も付ける */

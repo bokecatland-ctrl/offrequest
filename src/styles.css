@@ -2187,3 +2187,10 @@ textarea.input {
 .app-admin-wide .picker-bar {
   bottom: 16px;
 }
+
+/* 祝日の名前（PC のカレンダー） */
+.cal-hol {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}

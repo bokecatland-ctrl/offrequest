@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { dayColor } from '../../lib/holidays';
 import { useApp } from '../../AppContext';
 import { api } from '../../lib/api';
 import { addMonths, dateOf, dayOfWeek, daysInMonth, diffDays, monthLabel, parts, shortDate, todayTokyo, WEEKDAYS } from '../../lib/dates';
@@ -146,7 +147,6 @@ export function DaySettingsPanel() {
             ))}
             {Array.from({ length: n }, (_, i) => {
               const d = dateOf(view, i + 1);
-              const w = dayOfWeek(d);
               const b = blockedMap.get(d);
               const c = capMap.get(d);
               const on = selected.has(d);
@@ -162,7 +162,7 @@ export function DaySettingsPanel() {
                   aria-label={`${parts(d).d}日${state ? `（${state}）` : ''}${on ? '、選択中' : ''}`}
                   onClick={() => toggle(d)}
                 >
-                  <span className={`pk-num${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}`}>{parts(d).d}</span>
+                  <span className={`pk-num ${dayColor(d)}`}>{parts(d).d}</span>
                   {on ? <span className="pk-check">✓</span> : state && <span className="pk-state">{b ? '受付なし' : `${c!.capacity}枠`}</span>}
                 </button>
               );

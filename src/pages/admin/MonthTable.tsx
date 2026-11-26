@@ -1,4 +1,5 @@
 import { dayOfWeek, monthDates, parts, WEEKDAYS } from '../../lib/dates';
+import { dayColor } from '../../lib/holidays';
 import { capOf, type DayInfo } from '../../lib/monthView';
 import type { AdminStaff, MonthData } from '../../lib/types';
 
@@ -25,7 +26,7 @@ export function MonthTable({ data, staff, days, maxDays, maxPerDay, onCell }: Pr
               return (
                 <th
                   key={d}
-                  className={`${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}${days.get(d)!.blocked !== null ? ' blocked-col' : ''}`}
+                  className={`${dayColor(d)}${days.get(d)!.blocked !== null ? ' blocked-col' : ''}`}
                   title={days.get(d)!.blocked !== null ? `受付しない日${days.get(d)!.blocked ? `（${days.get(d)!.blocked}）` : ''}` : undefined}
                 >
                   <span className="th-day">{parts(d).d}</span>

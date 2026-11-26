@@ -1,4 +1,5 @@
 import { useApp } from '../AppContext';
+import { dayColor, holidayName } from '../lib/holidays';
 import { dayOfWeek, parts, todayTokyo, WEEKDAYS } from '../lib/dates';
 import { capOf, type DayInfo } from '../lib/monthView';
 import { groupByPerson } from './DayEntries';
@@ -41,7 +42,6 @@ export function Calendar({ days, maxPerDay, meId, onSelect }: Props) {
           <span key={`b${i}`} className="cal-blank" aria-hidden="true" />
         ))}
         {list.map((day) => {
-          const dow = dayOfWeek(day.date);
           const n = day.offs.length;
           const cap = capOf(day, maxPerDay);
           const full = n >= cap;
@@ -50,7 +50,7 @@ export function Calendar({ days, maxPerDay, meId, onSelect }: Props) {
           // 自分の丸を先頭にして、色と形（枠つき）で目立たせる
           const offs = [...day.offs].sort((a, b) => Number(b.staff_id === meId) - Number(a.staff_id === meId));
           const label = [
-            `${parts(day.date).d}日`,
+            `${parts(day.date).d}日${holidayName(day.date) ? `（${holidayName(day.date)}）` : ''}`,
             `希望休${n}/${cap}人${full ? '・満員' : ''}`,
             day.capacity !== null ? `この日は${cap}人まで` : '',
             mineOff ? 'あなたの希望休' : '',
@@ -79,10 +79,10 @@ export function Calendar({ days, maxPerDay, meId, onSelect }: Props) {
               aria-label={label}
             >
               {named ? (
-                <NamedCell day={day} dow={dow} maxPerDay={maxPerDay} meId={meId} staffName={staffName} />
+                <NamedCell day={day} maxPerDay={maxPerDay} meId={meId} staffName={staffName} />
               ) : (
                 <>
-                  <span className={`cal-num${dow === 0 ? ' sun' : dow === 6 ? ' sat' : ''}`}>{parts(day.date).d}</span>
+                  <span className={`cal-num ${dayColor(day.date)}`}>{parts(day.date).d}</span>
                   <span className="cal-dots" aria-hidden="true">
                     {Array.from({ length: cap }, (_, i) => {
                       const r = offs[i];
@@ -107,13 +107,11 @@ export function Calendar({ days, maxPerDay, meId, onSelect }: Props) {
 /** PC 表示のマス：日付・人数・名前（種類ごとに色と形を変える） */
 function NamedCell({
   day,
-  dow,
   maxPerDay,
   meId,
   staffName,
 }: {
   day: DayInfo;
-  dow: number;
   maxPerDay: number;
   meId: string | null;
   staffName: (id: string) => string;
@@ -136,7 +134,10 @@ function NamedCell({
   return (
     <>
       <span className="cal-top" aria-hidden="true">
-        <span className={`cal-num${dow === 0 ? ' sun' : dow === 6 ? ' sat' : ''}`}>{parts(day.date).d}</span>
+        <span className={`cal-num ${dayColor(day.date)}`}>
+          {parts(day.date).d}
+          {holidayName(day.date) && <span className="cal-hol">{holidayName(day.date)}</span>}
+        </span>
         {day.blocked !== null && n === 0 && <span className="cal-blocked-tag">受付なし</span>}
         {day.blocked === null && day.capacity !== null && n === 0 && <span className="cal-blocked-tag">{cap}枠</span>}
         {n > 0 && (
