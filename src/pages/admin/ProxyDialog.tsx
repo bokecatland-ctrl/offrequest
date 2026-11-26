@@ -47,7 +47,8 @@ export function ProxyDialog({ open, initialStaffId, initialDate, onClose }: Prop
   const reasons: string[] = [];
   if (data.is_closed) reasons.push('締切後');
   if (used >= s.max_days) reasons.push(`月${s.max_days}日を超える`);
-  if (onDay.length >= s.max_per_day) reasons.push(`同じ日の${onDay.length + 1}人目`);
+  const dayCap = Math.min(s.max_per_day, (data.day_capacity ?? []).find((c) => c.date === date)?.capacity ?? s.max_per_day);
+  if (onDay.length >= dayCap) reasons.push(`同じ日の${onDay.length + 1}人目（この日は${dayCap}人まで）`);
   if (long) reasons.push('長期有休が入っている月');
   const blocked = (data.blocked_days ?? []).find((b) => b.date === date);
   if (blocked) reasons.push(`受付しない日${blocked.reason ? `（${blocked.reason}）` : ''}`);

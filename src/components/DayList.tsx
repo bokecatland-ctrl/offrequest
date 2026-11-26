@@ -1,6 +1,6 @@
 import { useApp } from '../AppContext';
 import { shortDate } from '../lib/dates';
-import { hasAnything, type DayInfo } from '../lib/monthView';
+import { capOf, hasAnything, type DayInfo } from '../lib/monthView';
 import { DayEntries } from './DayEntries';
 
 /** リスト表示：希望・予定がある日を日付順に。名前・種類・コメントを省略せずに見せる */
@@ -69,9 +69,9 @@ export function DayList({
         >
           <div className="day-card-head">
             <strong>{shortDate(day.date)}</strong>
-            <span className={`day-count${day.offs.length >= max ? ' full' : ''}`}>
-              希望休 {day.offs.length}/{max}
-              {day.offs.length >= max ? '・満員' : ''}
+            <span className={`day-count${day.offs.length >= capOf(day, max) ? ' full' : ''}`}>
+              希望休 {day.offs.length}/{capOf(day, max)}
+              {day.offs.length >= capOf(day, max) ? '・満員' : ''}
             </span>
           </div>
           <DayEntries day={{ ...day, longs: [] }} meId={meId} />

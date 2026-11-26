@@ -9,12 +9,19 @@ export interface DayInfo {
   notes: DayNote[];
   /** 受付しない日なら理由（空文字のこともある）。受付する日は null */
   blocked: string | null;
+  /** 管理者が減らした、その日の希望休の枠。いつもどおりなら null */
+  capacity: number | null;
+}
+
+/** その日の希望休の枠（いつもの人数か、減らした人数） */
+export function capOf(day: DayInfo, maxPerDay: number): number {
+  return day.capacity !== null ? Math.min(day.capacity, maxPerDay) : maxPerDay;
 }
 
 export function buildDays(data: MonthData): Map<string, DayInfo> {
   const map = new Map<string, DayInfo>();
   for (const date of monthDates(data.month)) {
-    map.set(date, { date, offs: [], paids: [], longs: [], notes: [], blocked: null });
+    map.set(date, { date, offs: [], paids: [], longs: [], notes: [], blocked: null, capacity: null });
   }
   for (const r of data.requests) {
     const day = map.get(r.date);
@@ -25,6 +32,10 @@ export function buildDays(data: MonthData): Map<string, DayInfo> {
   for (const b of data.blocked_days ?? []) {
     const day = map.get(b.date);
     if (day) day.blocked = b.reason;
+  }
+  for (const c of data.day_capacity ?? []) {
+    const day = map.get(c.date);
+    if (day) day.capacity = c.capacity;
   }
   for (const l of data.long_leaves) {
     for (const day of map.values()) {

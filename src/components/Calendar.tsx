@@ -1,6 +1,6 @@
 import { useApp } from '../AppContext';
 import { dayOfWeek, parts, todayTokyo, WEEKDAYS } from '../lib/dates';
-import type { DayInfo } from '../lib/monthView';
+import { capOf, type DayInfo } from '../lib/monthView';
 import { groupByPerson } from './DayEntries';
 import { useMedia, WIDE_CALENDAR } from './useMedia';
 
@@ -43,14 +43,16 @@ export function Calendar({ days, maxPerDay, meId, onSelect }: Props) {
         {list.map((day) => {
           const dow = dayOfWeek(day.date);
           const n = day.offs.length;
-          const full = n >= maxPerDay;
+          const cap = capOf(day, maxPerDay);
+          const full = n >= cap;
           const mineOff = !!meId && day.offs.some((r) => r.staff_id === meId);
           const minePaid = !!meId && day.paids.some((r) => r.staff_id === meId);
           // 自分の丸を先頭にして、色と形（枠つき）で目立たせる
           const offs = [...day.offs].sort((a, b) => Number(b.staff_id === meId) - Number(a.staff_id === meId));
           const label = [
             `${parts(day.date).d}日`,
-            `希望休${n}/${maxPerDay}人${full ? '・満員' : ''}`,
+            `希望休${n}/${cap}人${full ? '・満員' : ''}`,
+            day.capacity !== null ? `この日は${cap}人まで` : '',
             mineOff ? 'あなたの希望休' : '',
             minePaid ? 'あなたの希望有休' : '',
             day.paids.length ? `希望有休${day.paids.length}人` : '',
@@ -82,7 +84,7 @@ export function Calendar({ days, maxPerDay, meId, onSelect }: Props) {
                 <>
                   <span className={`cal-num${dow === 0 ? ' sun' : dow === 6 ? ' sat' : ''}`}>{parts(day.date).d}</span>
                   <span className="cal-dots" aria-hidden="true">
-                    {Array.from({ length: maxPerDay }, (_, i) => {
+                    {Array.from({ length: cap }, (_, i) => {
                       const r = offs[i];
                       return <span key={i} className={`dot${r ? ' filled' : ''}${r && r.staff_id === meId ? ' me' : ''}`} />;
                     })}
@@ -117,6 +119,7 @@ function NamedCell({
   staffName: (id: string) => string;
 }) {
   const n = day.offs.length;
+  const cap = capOf(day, maxPerDay);
   // 長期有休だけの人は下端の帯に出すので、名前の欄からは外す
   const people = groupByPerson(day)
     .filter((p) => p.reqs.length > 0 || p.notes.length > 0)
@@ -135,9 +138,10 @@ function NamedCell({
       <span className="cal-top" aria-hidden="true">
         <span className={`cal-num${dow === 0 ? ' sun' : dow === 6 ? ' sat' : ''}`}>{parts(day.date).d}</span>
         {day.blocked !== null && n === 0 && <span className="cal-blocked-tag">受付なし</span>}
+        {day.blocked === null && day.capacity !== null && n === 0 && <span className="cal-blocked-tag">{cap}枠</span>}
         {n > 0 && (
-          <span className={`cal-count${n >= maxPerDay ? ' full' : ''}`}>
-            {n >= maxPerDay ? '満員' : `${n}/${maxPerDay}`}
+          <span className={`cal-count${n >= cap ? ' full' : ''}`}>
+            {n >= cap ? '満員' : `${n}/${cap}`}
           </span>
         )}
       </span>

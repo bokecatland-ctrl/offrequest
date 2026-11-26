@@ -23,6 +23,8 @@ const ACTION: Record<string, string> = {
   publish_month: '月の公開',
   unpublish_month: '月を非公開に',
   save_blocked_days: '受付しない日の登録',
+  save_day_capacity: '希望休の枠を減らす',
+  delete_day_capacity: '希望休の枠を戻す',
   delete_blocked_days: '受付しない日の解除',
   save_staff: '名簿の保存',
   reorder_staff: '並び順の変更',
@@ -53,6 +55,7 @@ function describe(e: AuditEntry): string {
   const removed = (e.detail as { removed?: { date: string; kind: string }[] }).removed;
   if (Array.isArray(removed)) parts.push('外した希望：' + removed.map((r) => `${shortDate(r.date)} ${KIND[r.kind] ?? r.kind}`).join('、'));
   if (typeof d.reason === 'string' && d.reason) parts.push(`（${d.reason}）`);
+  if (typeof d.capacity === 'number') parts.push(`${d.capacity}人まで`);
   if (typeof d.month === 'string') parts.push(d.month);
   if (typeof d.display_name === 'string') parts.push(d.display_name);
   return parts.join(' ');

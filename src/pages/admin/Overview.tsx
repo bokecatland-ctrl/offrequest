@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../../AppContext';
 import { api } from '../../lib/api';
 import { deadlineLabel, deadlineRemaining, formatDateTime, parts, shortDate } from '../../lib/dates';
-import { buildDays, hasInput, hasLongLeaveInMonth } from '../../lib/monthView';
+import { buildDays, capOf, hasInput, hasLongLeaveInMonth } from '../../lib/monthView';
 import { NOTE_LABEL } from '../../lib/types';
 import { MonthTable } from './MonthTable';
 import { ProxyDialog } from './ProxyDialog';
@@ -23,7 +23,11 @@ export function Overview() {
   const notEntered = active.filter((x) => !hasInput(data, x.id));
   const pending = data.requests.filter((r) => r.kind === 'paid' && r.status === 'pending');
   const confirmed = data.requests.filter((r) => r.kind === 'paid' && r.status === 'confirmed');
-  const fullDays = [...days.values()].filter((d) => d.offs.length >= s.max_per_day);
+  const fullDays = [...days.values()].filter((d) => d.offs.length >= capOf(d, s.max_per_day));
+  // 枠を減らす前から入っていて、枠を超えている日（例外として代行登録したものは除く）
+  const overDays = [...days.values()].filter(
+    (d) => d.capacity !== null && d.offs.filter((r) => !r.is_exception).length > capOf(d, s.max_per_day),
+  );
   const exceptions = data.requests.filter((r) => r.is_exception);
   const blockedDates = new Map((data.blocked_days ?? []).map((b) => [b.date, b.reason]));
   const onBlocked = data.requests.filter((r) => blockedDates.has(r.date) && !r.is_exception);
@@ -126,6 +130,26 @@ export function Overview() {
         </section>
       )}
 
+      {overDays.length > 0 && (
+        <section className="card card-attention">
+          <h3 className="card-title">
+            枠を超えている日<span className="card-title-sub">{overDays.length}日</span>
+          </h3>
+          <p className="muted small">枠を減らす前から入っていた希望休です。必要なら本人と相談し、マスを押して取り消してください。</p>
+          <ul className="admin-list">
+            {overDays.map((d) => (
+              <li key={d.date}>
+                <strong>{shortDate(d.date)}</strong>
+                <span className="muted small">
+                  {capOf(d, s.max_per_day)}人まで・{d.offs.length}人
+                </span>
+                <span>{d.offs.map((r) => staffName(r.staff_id)).join('・')}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="admin-cards">
         <section className="card">
           <h3 className="card-title">
@@ -185,7 +209,7 @@ export function Overview() {
         </section>
 
         <section className="card">
-          <h3 className="card-title">満員の日（{s.max_per_day}人入っている日）</h3>
+          <h3 className="card-title">満員の日（枠いっぱいの日）</h3>
           {fullDays.length === 0 && <p className="muted">ありません。</p>}
           <div className="chips">
             {fullDays.map((d) => (

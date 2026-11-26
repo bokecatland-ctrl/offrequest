@@ -139,6 +139,12 @@ export const api = {
   adminSaveShift: (session: string, month: string, fileName: string, sheetName: string, rows: PublishedShift['rows']) =>
     rpc('admin_save_shift', { p_session: session, p_month: month, p_file_name: fileName, p_sheet_name: sheetName, p_rows: rows }),
   adminDeleteShift: (session: string, month: string) => rpc('admin_delete_shift', { p_session: session, p_month: month }),
+  adminSaveDayCapacity: (session: string, start: string, end: string, capacity: number) =>
+    rpc<number>('admin_save_day_capacity', { p_session: session, p_start: start, p_end: end, p_capacity: capacity }),
+  adminDeleteDayCapacity: (session: string, dates: string[]) =>
+    rpc('admin_delete_day_capacity', { p_session: session, p_dates: dates }),
+  adminDayCapacity: (session: string) =>
+    rpc<{ date: string; capacity: number; offs: string[] }[]>('admin_get_day_capacity', { p_session: session }),
   adminAudit: (session: string, limit = 200) =>
     rpc<AuditEntry[]>('admin_get_audit', { p_session: session, p_limit: limit }),
 };

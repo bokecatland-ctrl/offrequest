@@ -1,5 +1,5 @@
 import { AuditPanel } from './AuditPanel';
-import { BlockedPanel } from './BlockedPanel';
+import { BlockedPanel, CapacityPanel } from './BlockedPanel';
 import { ExportPanel } from './ExportPanel';
 import { LongLeaveAdmin } from './LongLeaveAdmin';
 import { MonthsPanel } from './MonthsPanel';
@@ -16,7 +16,7 @@ export const ADMIN_SECTIONS: { id: AdminSection; label: string }[] = [
   { id: 'shift', label: 'シフト表の掲載' },
   { id: 'longleave', label: '長期有休の登録' },
   { id: 'months', label: '月の設定' },
-  { id: 'blocked', label: '受付しない日' },
+  { id: 'blocked', label: '受付しない日・枠' },
   { id: 'staff', label: '名簿' },
   { id: 'settings', label: 'URL・通知・設定' },
   { id: 'audit', label: '操作履歴' },
@@ -35,7 +35,12 @@ export function AdminPage({ section }: { section: AdminSection }) {
     case 'months':
       return <MonthsPanel />;
     case 'blocked':
-      return <BlockedPanel />;
+      return (
+        <div className="stack">
+          <BlockedPanel />
+          <CapacityPanel />
+        </div>
+      );
     case 'staff':
       return <StaffPanel />;
     case 'settings':

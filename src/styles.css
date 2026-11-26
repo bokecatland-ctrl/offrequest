@@ -2054,3 +2054,16 @@ textarea.input {
   width: 18px;
   height: 18px;
 }
+
+/* ---------- 日ごとの枠 ---------- */
+
+.foot-cap {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.foot-over {
+  color: var(--danger);
+  background: var(--danger-soft) !important;
+}

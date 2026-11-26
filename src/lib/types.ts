@@ -91,6 +91,8 @@ export interface MonthData {
   notes: DayNote[];
   memos: MonthMemo[];
   blocked_days: BlockedDay[];
+  /** 日ごとの希望休の枠（管理者が減らした日だけ） */
+  day_capacity?: { date: string; capacity: number }[];
 }
 
 /** 受付しない日（連休・年末年始など） */

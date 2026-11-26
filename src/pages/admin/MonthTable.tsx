@@ -1,5 +1,5 @@
 import { dayOfWeek, monthDates, parts, WEEKDAYS } from '../../lib/dates';
-import type { DayInfo } from '../../lib/monthView';
+import { capOf, type DayInfo } from '../../lib/monthView';
 import type { AdminStaff, MonthData } from '../../lib/types';
 
 interface Props {
@@ -71,7 +71,7 @@ export function MonthTable({ data, staff, days, maxDays, maxPerDay, onCell }: Pr
                     .filter(Boolean)
                     .join('\n');
                   return (
-                    <td key={d} className={`${cls}${day.offs.length >= maxPerDay ? ' day-full' : ''}${day.blocked !== null ? ' blocked-col' : ''}`}>
+                    <td key={d} className={`${cls}${day.offs.length >= capOf(day, maxPerDay) ? ' day-full' : ''}${day.blocked !== null ? ' blocked-col' : ''}`}>
                       <button
                         type="button"
                         className="cell-btn"
@@ -97,10 +97,13 @@ export function MonthTable({ data, staff, days, maxDays, maxPerDay, onCell }: Pr
           <tr>
             <th className="sticky-col">希望休の人数</th>
             {dates.map((d) => {
-              const n = days.get(d)!.offs.length;
+              const day = days.get(d)!;
+              const n = day.offs.length;
+              const cap = capOf(day, maxPerDay);
               return (
-                <td key={d} className={n >= maxPerDay ? 'foot-full' : ''}>
+                <td key={d} className={n > cap ? 'foot-over' : n >= cap ? 'foot-full' : ''} title={day.capacity !== null ? `この日は${cap}人まで` : undefined}>
                   {n || ''}
+                  {day.capacity !== null && <span className="foot-cap">/{cap}</span>}
                 </td>
               );
             })}

@@ -126,7 +126,7 @@ begin
     perform public.staff_set_request(t, current_setting('t.s3')::uuid, '2026-11-01', 'off');
     raise exception 'FAIL: 3人目が登録できた';
   exception when sqlstate 'P0001' then
-    assert sqlerrm like 'この日はすでに2人%', 'FAIL: メッセージ: ' || sqlerrm;
+    assert sqlerrm like 'この日の希望休は2人まで%', 'FAIL: メッセージ: ' || sqlerrm;
   end;
   -- 希望有休は同日の人数に数えない
   perform public.staff_set_request(t, current_setting('t.s3')::uuid, '2026-11-01', 'paid');
@@ -457,6 +457,43 @@ begin
   perform public.admin_delete_shift(a, '2026-11');
   assert public.get_shift(t, '2026-11') is null, 'FAIL: 削除できない';
   raise notice 'ok: シフト表の掲載';
+end $$;
+
+-- 日ごとの枠（その日だけ1人まで）
+do $$
+declare t text := current_setting('t.token'); a text := current_setting('t.admin');
+  s2 uuid := public.admin_save_staff(current_setting('t.admin'), null, '枠テストA', 'CAP A');
+  s3 uuid := public.admin_save_staff(current_setting('t.admin'), null, '枠テストB', 'CAP B');
+  s4 uuid := public.admin_save_staff(current_setting('t.admin'), null, '枠テストC', 'CAP C');
+  l jsonb; r jsonb;
+begin
+  perform public.staff_set_request(t, s3, '2026-11-17', 'off');   -- 先に1人
+  perform public.staff_set_request(t, s4, '2026-11-18', 'off');   -- 2人入っている日を作る
+  perform public.staff_set_request(t, s3, '2026-11-18', 'off');
+  begin
+    perform public.admin_save_day_capacity(a, '2026-11-17', '2026-11-18', 2);
+    raise exception 'FAIL: いつもと同じ枠で登録できた';
+  exception when sqlstate 'P0001' then null;
+  end;
+  perform public.admin_save_day_capacity(a, '2026-11-17', '2026-11-18', 1);
+  begin
+    perform public.staff_set_request(t, s2, '2026-11-17', 'off');
+    raise exception 'FAIL: 1枠の日に2人目が入った';
+  exception when sqlstate 'P0001' then
+    assert sqlerrm like 'この日の希望休は1人まで%', 'FAIL: メッセージ: ' || sqlerrm;
+  end;
+  perform public.staff_set_request(t, s2, '2026-11-17', 'paid');  -- 希望有休は枠に数えない
+  -- あふれた日は残り、管理者に見える
+  l := public.admin_get_day_capacity(a);
+  assert (select jsonb_array_length(x->'offs') from jsonb_array_elements(l) x where x->>'date' = '2026-11-18') = 2, 'FAIL: あふれた日';
+  assert jsonb_array_length(public.get_month(t, '2026-11')->'day_capacity') = 2, 'FAIL: 月のデータに出ない';
+  r := public.admin_set_request(a, s2, '2026-11-17', 'off');
+  assert (r->>'is_exception')::boolean, 'FAIL: 代行登録が例外になっていない';
+  perform public.admin_cancel_request(a, s2, '2026-11-17');
+  perform public.admin_delete_day_capacity(a, array['2026-11-17'::date, '2026-11-18'::date]);
+  perform public.staff_cancel_request(t, s2, '2026-11-17');
+  perform public.staff_set_request(t, s2, '2026-11-17', 'off');   -- 解除すれば2人まで
+  raise notice 'ok: 日ごとの枠';
 end $$;
 
 -- パスコード5回失敗でロック

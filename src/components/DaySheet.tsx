@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../AppContext';
 import { api } from '../lib/api';
 import { longDate } from '../lib/dates';
-import { hasLongLeaveInMonth, type DayInfo } from '../lib/monthView';
+import { capOf, hasLongLeaveInMonth, type DayInfo } from '../lib/monthView';
 import { NOTE_LABEL, type NoteType } from '../lib/types';
 import { DayEntries } from './DayEntries';
 import { Sheet } from './Sheet';
@@ -15,7 +15,7 @@ interface Props {
 export function DaySheet({ day, onClose }: Props) {
   const { data, boot } = useApp();
   if (!day || !data || !boot) return null;
-  const max = boot.settings.max_per_day;
+  const max = capOf(day, boot.settings.max_per_day);
   const n = day.offs.length;
   const subtitle = `希望休 ${n}/${max}${n >= max ? '・満員' : ''}${day.blocked !== null ? '・受付しない日' : ''}`;
   return (
@@ -31,7 +31,7 @@ function DaySheetBody({ day }: { day: DayInfo }) {
   const [busy, setBusy] = useState(false);
   if (!data || !boot) return null;
 
-  const maxPerDay = boot.settings.max_per_day;
+  const maxPerDay = capOf(day, boot.settings.max_per_day);
   const maxDays = boot.settings.max_days;
   const me = adminSession ? null : staffId;
   const full = day.offs.length >= maxPerDay;
@@ -66,6 +66,9 @@ function DaySheetBody({ day }: { day: DayInfo }) {
           {day.blocked ? <strong>{day.blocked}</strong> : null}
           {day.blocked ? 'のため、' : ''}この日は希望休・希望有休を受け付けていません。出勤時間希望・予定ありは書けます。
         </p>
+      )}
+      {!blocked && day.capacity !== null && (
+        <p className="info-box">この日の希望休は{maxPerDay}人までです。</p>
       )}
       <DayEntries day={day} meId={me} />
 
