@@ -2067,3 +2067,123 @@ textarea.input {
   color: var(--danger);
   background: var(--danger-soft) !important;
 }
+
+/* ---------- 日付をタップして選ぶカレンダー（管理者） ---------- */
+
+.picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.picker .cal-grid {
+  gap: 5px;
+}
+
+.pk-cell {
+  min-height: 52px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding: 2px;
+  min-width: 0;
+}
+
+.pk-cell:disabled {
+  opacity: 0.35;
+}
+
+.pk-cell.is-blocked {
+  background: repeating-linear-gradient(135deg, #f4f5f6 0 5px, #e3e7ea 5px 7px);
+  border-style: dashed;
+}
+
+.pk-cell.is-cap {
+  background: var(--paid-soft);
+  border-color: var(--paid-line);
+}
+
+.pk-cell.on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.pk-cell.on .pk-num {
+  color: #fff;
+}
+
+.pk-num {
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.pk-num.sun {
+  color: var(--sun);
+}
+
+.pk-num.sat {
+  color: var(--sat);
+}
+
+.pk-state {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.pk-check {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.pk-blank {
+  min-height: 52px;
+}
+
+.picker-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+@media (max-width: 420px) {
+  .picker-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  .picker-actions .btn-ghost {
+    grid-column: 1 / -1;
+  }
+}
+
+.link-btn {
+  border: 0;
+  background: none;
+  color: var(--note);
+  text-decoration: underline;
+  font-size: 13px;
+  margin-left: 8px;
+  padding: 4px;
+}
+
+/* 選んでいる間は、ボタンを画面の下に出しておく（スマホで下のメニューに隠れないように） */
+.picker-bar {
+  position: sticky;
+  bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom));
+  z-index: 5;
+  background: var(--surface);
+  border: 2px solid var(--primary);
+  border-radius: var(--radius);
+  padding: 12px;
+  box-shadow: 0 6px 24px rgba(20, 30, 40, 0.15);
+}
+
+.app-admin-wide .picker-bar {
+  bottom: 16px;
+}

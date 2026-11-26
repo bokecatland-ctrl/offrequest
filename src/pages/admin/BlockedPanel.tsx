@@ -1,123 +1,258 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../../AppContext';
 import { api } from '../../lib/api';
-import { diffDays, shortDate } from '../../lib/dates';
+import { addMonths, dateOf, dayOfWeek, daysInMonth, diffDays, monthLabel, parts, shortDate, todayTokyo, WEEKDAYS } from '../../lib/dates';
 import type { AdminBlockedDay } from '../../lib/types';
 
-/** 続いている日付で、理由が同じものを1つの期間にまとめる */
-function groupRanges(days: AdminBlockedDay[]): AdminBlockedDay[][] {
-  const groups: AdminBlockedDay[][] = [];
+type CapDay = { date: string; capacity: number; offs: string[] };
+
+/** 続いている日付で、同じ設定のものを1つの期間にまとめる */
+function groupBy<T extends { date: string }>(days: T[], same: (a: T, b: T) => boolean): T[][] {
+  const groups: T[][] = [];
   for (const d of days) {
     const last = groups[groups.length - 1];
     const prev = last?.[last.length - 1];
-    if (prev && prev.reason === d.reason && diffDays(prev.date, d.date) === 1) last.push(d);
+    if (prev && same(prev, d) && diffDays(prev.date, d.date) === 1) last.push(d);
     else groups.push([d]);
   }
   return groups;
 }
 
-/** 受付しない日（連休・年末年始など）の設定 */
-export function BlockedPanel() {
-  const { adminSession, run, staffName, data } = useApp();
-  const [list, setList] = useState<AdminBlockedDay[] | null>(null);
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
+/** 選んだ日付を、続いている期間ごとに [開始, 終了] にする（DB 関数は期間で受け取るため） */
+function toRanges(dates: string[]): [string, string][] {
+  const sorted = [...dates].sort();
+  const ranges: [string, string][] = [];
+  for (const d of sorted) {
+    const last = ranges[ranges.length - 1];
+    if (last && diffDays(last[1], d) === 1) last[1] = d;
+    else ranges.push([d, d]);
+  }
+  return ranges;
+}
+
+/**
+ * 受付しない日・希望休の枠。
+ * カレンダーで日付をタップして複数選び、「受付しない日にする」「1人までにする」「元に戻す」を押す。
+ */
+export function DaySettingsPanel() {
+  const { adminSession, admin, run, staffName, data, month } = useApp();
+  const [blocked, setBlocked] = useState<AdminBlockedDay[] | null>(null);
+  const [caps, setCaps] = useState<CapDay[] | null>(null);
+  const [view, setView] = useState(month ?? todayTokyo().slice(0, 7));
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState('');
+  const [askReason, setAskReason] = useState(false);
   const [busy, setBusy] = useState(false);
+  const max = admin?.settings.max_per_day ?? 2;
 
   const load = () => {
-    if (adminSession) api.adminBlockedDays(adminSession).then(setList, () => setList([]));
+    if (!adminSession) return;
+    api.adminBlockedDays(adminSession).then(setBlocked, () => setBlocked([]));
+    api.adminDayCapacity(adminSession).then(setCaps, () => setCaps([]));
   };
   useEffect(load, [adminSession, data]);
 
   if (!adminSession) return null;
-  const invalid = !start || !end || end < start;
+
+  const blockedMap = new Map((blocked ?? []).map((b) => [b.date, b]));
+  const capMap = new Map((caps ?? []).map((c) => [c.date, c]));
+  const picked = [...selected].sort();
+  const today = todayTokyo();
+
+  const toggle = (d: string) => {
+    const next = new Set(selected);
+    if (next.has(d)) next.delete(d);
+    else next.add(d);
+    setSelected(next);
+  };
+
+  const done = () => {
+    setSelected(new Set());
+    setAskReason(false);
+    setReason('');
+    load();
+  };
+
+  // 受付しない日にする（同じ日の枠の設定は外す）
+  const setBlockedDays = async () => {
+    setBusy(true);
+    const ok = await run(async () => {
+      for (const [s, e] of toRanges(picked)) await api.adminSaveBlockedDays(adminSession, s, e, reason);
+      const capDates = picked.filter((d) => capMap.has(d));
+      if (capDates.length) await api.adminDeleteDayCapacity(adminSession, capDates);
+    }, `${picked.length}日を受付しない日にしました`);
+    setBusy(false);
+    if (ok) done();
+  };
+
+  // 1人までにする（同じ日の受付しない設定は外す）
+  const setCapacityDays = async () => {
+    setBusy(true);
+    const ok = await run(async () => {
+      for (const [s, e] of toRanges(picked)) await api.adminSaveDayCapacity(adminSession, s, e, 1);
+      const blockedDates = picked.filter((d) => blockedMap.has(d));
+      if (blockedDates.length) await api.adminDeleteBlockedDays(adminSession, blockedDates);
+    }, `${picked.length}日を1人までにしました`);
+    setBusy(false);
+    if (ok) done();
+  };
+
+  // 元に戻す（いつもの日にする）
+  const resetDays = async () => {
+    setBusy(true);
+    const ok = await run(async () => {
+      const b = picked.filter((d) => blockedMap.has(d));
+      const c = picked.filter((d) => capMap.has(d));
+      if (b.length) await api.adminDeleteBlockedDays(adminSession, b);
+      if (c.length) await api.adminDeleteDayCapacity(adminSession, c);
+    }, `${picked.length}日をいつもの日に戻しました`);
+    setBusy(false);
+    if (ok) done();
+  };
+
+  const n = daysInMonth(view);
+  const lead = dayOfWeek(dateOf(view, 1));
 
   return (
     <div className="stack">
       <section className="card">
-        <h2 className="card-title">受付しない日を追加</h2>
+        <h2 className="card-title">受付しない日・希望休の枠</h2>
         <p className="muted small">
-          連休・年末年始など、希望休・希望有休を受け付けない日を決めます。理由は全員に見えます。
-          出勤時間希望・予定ありのコメントは書けます。すでに入っている希望は消さずに残り、下の一覧と「月間一覧」に表示されます。
+          日付をタップして選び（もう一度タップで解除）、下のボタンを押します。複数の日をまとめて選べます。
+          「受付しない日」は希望休・希望有休を受け付けません。「1人まで」はその日の希望休を1人にします（いつもは{max}人）。
+          すでに入っている希望は消さずに残り、「月間一覧」で知らせます。
         </p>
-        <form
-          className="form"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (invalid) return;
-            setBusy(true);
-            const ok = await run(() => api.adminSaveBlockedDays(adminSession, start, end, reason), '受付しない日を登録しました');
-            setBusy(false);
-            if (ok) {
-              setStart('');
-              setEnd('');
-              setReason('');
-              load();
-            }
-          }}
-        >
-          <div className="field-pair">
-            <label className="field">
-              <span>開始日</span>
-              <input
-                className="input"
-                type="date"
-                value={start}
-                onChange={(e) => {
-                  setStart(e.target.value);
-                  if (!end || end < e.target.value) setEnd(e.target.value);
-                }}
-              />
-            </label>
-            <label className="field">
-              <span>終了日（1日だけなら開始日と同じ）</span>
-              <input className="input" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
-            </label>
-          </div>
-          <label className="field">
-            <span>理由（みんなに見えます）</span>
-            <input className="input" value={reason} maxLength={50} placeholder="例：年末年始、GW" onChange={(e) => setReason(e.target.value)} />
-          </label>
-          <button type="submit" className="btn btn-primary btn-block" disabled={busy || invalid}>
-            登録する
+
+        <div className="picker-head">
+          <button type="button" className="icon-btn" onClick={() => setView(addMonths(view, -1))} aria-label="前の月">
+            ‹
           </button>
-        </form>
+          <strong>{monthLabel(view)}</strong>
+          <button type="button" className="icon-btn" onClick={() => setView(addMonths(view, 1))} aria-label="次の月">
+            ›
+          </button>
+        </div>
+        <div className="calendar picker">
+          <div className="cal-row cal-head">
+            {WEEKDAYS.map((w, i) => (
+              <span key={w} className={`cal-dow${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}`}>
+                {w}
+              </span>
+            ))}
+          </div>
+          <div className="cal-grid">
+            {Array.from({ length: lead }, (_, i) => (
+              <span key={`b${i}`} className="pk-blank" aria-hidden="true" />
+            ))}
+            {Array.from({ length: n }, (_, i) => {
+              const d = dateOf(view, i + 1);
+              const w = dayOfWeek(d);
+              const b = blockedMap.get(d);
+              const c = capMap.get(d);
+              const on = selected.has(d);
+              const past = d < today;
+              const state = b ? '受付なし' : c ? `${c.capacity}人まで` : '';
+              return (
+                <button
+                  type="button"
+                  key={d}
+                  className={`pk-cell${on ? ' on' : ''}${b ? ' is-blocked' : ''}${c ? ' is-cap' : ''}`}
+                  disabled={past}
+                  aria-pressed={on}
+                  aria-label={`${parts(d).d}日${state ? `（${state}）` : ''}${on ? '、選択中' : ''}`}
+                  onClick={() => toggle(d)}
+                >
+                  <span className={`pk-num${w === 0 ? ' sun' : w === 6 ? ' sat' : ''}`}>{parts(d).d}</span>
+                  {on ? <span className="pk-check">✓</span> : state && <span className="pk-state">{b ? '受付なし' : `${c!.capacity}枠`}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {picked.length === 0 ? (
+          <p className="muted small">日付を選んでください。</p>
+        ) : (
+          <div className="stack picker-bar">
+            <p className="small">
+              <strong>{picked.length}日</strong>選択中：{picked.map((d) => shortDate(d)).join('、')}
+              <button type="button" className="link-btn" onClick={() => setSelected(new Set())}>
+                選択をやめる
+              </button>
+            </p>
+            {askReason ? (
+              <div className="note-editor">
+                <label className="field">
+                  <span>受付しない理由（みんなに見えます・空でも可）</span>
+                  <input
+                    className="input"
+                    value={reason}
+                    maxLength={50}
+                    placeholder="例：年末年始、GW"
+                    autoFocus
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                </label>
+                <div className="row-gap">
+                  <button type="button" className="btn btn-ghost" onClick={() => setAskReason(false)}>
+                    もどる
+                  </button>
+                  <button type="button" className="btn btn-primary grow" disabled={busy} onClick={setBlockedDays}>
+                    {picked.length}日を受付しない日にする
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="picker-actions">
+                <button type="button" className="btn btn-outline" disabled={busy} onClick={() => setAskReason(true)}>
+                  受付しない日にする
+                </button>
+                <button type="button" className="btn btn-outline" disabled={busy} onClick={setCapacityDays}>
+                  1人までにする
+                </button>
+                <button type="button" className="btn btn-ghost" disabled={busy} onClick={resetDays}>
+                  元に戻す
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
+      <SettingLists blocked={blocked} caps={caps} staffName={staffName} />
+    </div>
+  );
+}
+
+/** 設定済みの一覧（期間ごと）と、すでに入っている希望の知らせ */
+function SettingLists({
+  blocked,
+  caps,
+  staffName,
+}: {
+  blocked: AdminBlockedDay[] | null;
+  caps: CapDay[] | null;
+  staffName: (id: string) => string;
+}) {
+  return (
+    <>
       <section className="card">
-        <h3 className="card-title">登録されている受付しない日</h3>
-        {list === null && <p className="muted">読み込み中…</p>}
-        {list?.length === 0 && <p className="empty">ありません。</p>}
+        <h3 className="card-title">受付しない日</h3>
+        {blocked === null && <p className="muted">読み込み中…</p>}
+        {blocked?.length === 0 && <p className="empty">ありません。</p>}
         <ul className="ll-list">
-          {list &&
-            groupRanges(list).map((g) => {
-              const first = g[0];
-              const last = g[g.length - 1];
+          {blocked &&
+            groupBy(blocked, (a, b) => a.reason === b.reason).map((g) => {
               const reqs = g.flatMap((d) => d.requests.map((r) => ({ ...r, date: d.date })));
               return (
-                <li key={first.date} className="ll-item">
+                <li key={g[0].date} className="ll-item">
                   <div className="ll-main">
                     <span className="blocked-sample" aria-hidden="true" />
                     <strong>
-                      {shortDate(first.date)}
-                      {g.length > 1 && `〜${shortDate(last.date)}`}
+                      {shortDate(g[0].date)}
+                      {g.length > 1 && `〜${shortDate(g[g.length - 1].date)}`}
                     </strong>
-                    <span>{first.reason || '（理由なし）'}</span>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm push-right"
-                      disabled={busy}
-                      onClick={async () => {
-                        if (!window.confirm('この期間の受付を再開しますか？')) return;
-                        setBusy(true);
-                        await run(() => api.adminDeleteBlockedDays(adminSession, g.map((d) => d.date)), '受付を再開しました');
-                        setBusy(false);
-                        load();
-                      }}
-                    >
-                      解除
-                    </button>
+                    <span>{g[0].reason || '（理由なし）'}</span>
                   </div>
                   {reqs.length > 0 && (
                     <p className="warn-box small">
@@ -133,133 +268,23 @@ export function BlockedPanel() {
             })}
         </ul>
       </section>
-    </div>
-  );
-}
-
-type CapDay = { date: string; capacity: number; offs: string[] };
-
-/** 続いている日付で、枠が同じものを1つの期間にまとめる */
-function groupCapacity(days: CapDay[]): CapDay[][] {
-  const groups: CapDay[][] = [];
-  for (const d of days) {
-    const last = groups[groups.length - 1];
-    const prev = last?.[last.length - 1];
-    if (prev && prev.capacity === d.capacity && diffDays(prev.date, d.date) === 1) last.push(d);
-    else groups.push([d]);
-  }
-  return groups;
-}
-
-/** 日ごとの希望休の枠を減らす（例：この日は1人まで） */
-export function CapacityPanel() {
-  const { adminSession, admin, run, staffName, data } = useApp();
-  const [list, setList] = useState<CapDay[] | null>(null);
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
-  const max = admin?.settings.max_per_day ?? 2;
-  const [cap, setCap] = useState(1);
-  const [busy, setBusy] = useState(false);
-
-  const load = () => {
-    if (adminSession) api.adminDayCapacity(adminSession).then(setList, () => setList([]));
-  };
-  useEffect(load, [adminSession, data]);
-
-  if (!adminSession) return null;
-  const invalid = !start || !end || end < start || cap < 1 || cap >= max;
-
-  return (
-    <div className="stack">
-      <section className="card">
-        <h2 className="card-title">希望休の枠を減らす日</h2>
-        <p className="muted small">
-          人手が足りない日など、その日だけ希望休の人数を減らします（いつもは1日{max}人まで）。スタッフの画面に「この日は○人まで」と出ます。
-          すでに入っている希望休は消さずに残り、「月間一覧」に「枠を超えている日」として表示されます。
-        </p>
-        <form
-          className="form"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (invalid) return;
-            setBusy(true);
-            const ok = await run(() => api.adminSaveDayCapacity(adminSession, start, end, cap), '希望休の枠を変更しました');
-            setBusy(false);
-            if (ok) {
-              setStart('');
-              setEnd('');
-              load();
-            }
-          }}
-        >
-          <div className="field-pair">
-            <label className="field">
-              <span>開始日</span>
-              <input
-                className="input"
-                type="date"
-                value={start}
-                onChange={(e) => {
-                  setStart(e.target.value);
-                  if (!end || end < e.target.value) setEnd(e.target.value);
-                }}
-              />
-            </label>
-            <label className="field">
-              <span>終了日（1日だけなら開始日と同じ）</span>
-              <input className="input" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
-            </label>
-          </div>
-          {max > 2 && (
-            <label className="field">
-              <span>この日の枠</span>
-              <select className="input" value={cap} onChange={(e) => setCap(Number(e.target.value))}>
-                {Array.from({ length: max - 1 }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>
-                    {n}人まで
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <button type="submit" className="btn btn-primary btn-block" disabled={busy || invalid}>
-            {max > 2 ? '枠を変える' : '1人までにする'}
-          </button>
-        </form>
-      </section>
 
       <section className="card">
-        <h3 className="card-title">枠を減らしている日</h3>
-        {list === null && <p className="muted">読み込み中…</p>}
-        {list?.length === 0 && <p className="empty">ありません。</p>}
+        <h3 className="card-title">希望休の枠を減らしている日</h3>
+        {caps === null && <p className="muted">読み込み中…</p>}
+        {caps?.length === 0 && <p className="empty">ありません。</p>}
         <ul className="ll-list">
-          {list &&
-            groupCapacity(list).map((g) => {
-              const first = g[0];
-              const last = g[g.length - 1];
+          {caps &&
+            groupBy(caps, (a, b) => a.capacity === b.capacity).map((g) => {
               const over = g.filter((d) => d.offs.length > d.capacity);
               return (
-                <li key={first.date} className="ll-item">
+                <li key={g[0].date} className="ll-item">
                   <div className="ll-main">
                     <strong>
-                      {shortDate(first.date)}
-                      {g.length > 1 && `〜${shortDate(last.date)}`}
+                      {shortDate(g[0].date)}
+                      {g.length > 1 && `〜${shortDate(g[g.length - 1].date)}`}
                     </strong>
-                    <span className="chip">{first.capacity}人まで</span>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm push-right"
-                      disabled={busy}
-                      onClick={async () => {
-                        if (!window.confirm(`この期間の枠を、いつもの${max}人に戻しますか？`)) return;
-                        setBusy(true);
-                        await run(() => api.adminDeleteDayCapacity(adminSession, g.map((d) => d.date)), 'いつもの枠に戻しました');
-                        setBusy(false);
-                        load();
-                      }}
-                    >
-                      元に戻す
-                    </button>
+                    <span className="chip">{g[0].capacity}人まで</span>
                   </div>
                   {over.length > 0 && (
                     <p className="warn-box small">
@@ -272,7 +297,8 @@ export function CapacityPanel() {
               );
             })}
         </ul>
+        <p className="muted small">設定を外すときは、上のカレンダーで日付を選んで「元に戻す」を押してください。</p>
       </section>
-    </div>
+    </>
   );
 }

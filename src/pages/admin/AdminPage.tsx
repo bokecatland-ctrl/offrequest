@@ -1,5 +1,5 @@
 import { AuditPanel } from './AuditPanel';
-import { BlockedPanel, CapacityPanel } from './BlockedPanel';
+import { DaySettingsPanel } from './BlockedPanel';
 import { ExportPanel } from './ExportPanel';
 import { LongLeaveAdmin } from './LongLeaveAdmin';
 import { MonthsPanel } from './MonthsPanel';
@@ -35,12 +35,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
     case 'months':
       return <MonthsPanel />;
     case 'blocked':
-      return (
-        <div className="stack">
-          <BlockedPanel />
-          <CapacityPanel />
-        </div>
-      );
+      return <DaySettingsPanel />;
     case 'staff':
       return <StaffPanel />;
     case 'settings':
