@@ -2194,3 +2194,13 @@ textarea.input {
   font-size: 11px;
   font-weight: 700;
 }
+
+/* その月のひとこと（控えめに） */
+.notice-box {
+  background: var(--note-soft);
+  border-left: 4px solid var(--note);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 14px;
+  color: var(--text);
+}

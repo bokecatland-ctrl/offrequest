@@ -70,6 +70,8 @@ export function Overview() {
         </section>
       )}
 
+      <MonthNotice key={data.month} month={data.month} saved={data.notice ?? ''} />
+
       <div className="admin-toolbar">
         <p className="muted">
           締切 {deadlineLabel(data.deadline)}（{deadlineRemaining(data.deadline)}）
@@ -280,5 +282,44 @@ export function Overview() {
         onClose={() => setProxy(null)}
       />
     </div>
+  );
+}
+
+/** その月のひとこと（スタッフの希望休の画面に出る） */
+function MonthNotice({ month, saved }: { month: string; saved: string }) {
+  const { adminSession, run } = useApp();
+  const [text, setText] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  if (!adminSession) return null;
+  return (
+    <section className="card">
+      <label className="note-editor-title" htmlFor="month-notice">
+        この月のひとこと（スタッフの希望休の画面に出ます・空なら出しません）
+      </label>
+      <textarea
+        id="month-notice"
+        className="input"
+        rows={2}
+        maxLength={500}
+        placeholder="例：今月は初週だけ締切を早めます"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="row-gap">
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          disabled={busy || text.trim() === saved.trim()}
+          onClick={async () => {
+            setBusy(true);
+            await run(() => api.adminSaveMonthNotice(adminSession, month, text), text.trim() ? '保存しました' : '消しました');
+            setBusy(false);
+          }}
+        >
+          保存する
+        </button>
+        {saved && <span className="muted small">いま表示中</span>}
+      </div>
+    </section>
   );
 }

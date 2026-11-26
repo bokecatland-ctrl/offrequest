@@ -496,6 +496,22 @@ begin
   raise notice 'ok: 日ごとの枠';
 end $$;
 
+-- その月のひとこと
+do $$
+declare t text := current_setting('t.token'); a text := current_setting('t.admin');
+begin
+  assert public.get_month(t, '2026-11')->>'notice' = '', 'FAIL: 最初は空';
+  perform public.admin_save_month_notice(a, '2026-11', '  今月は初週だけ締切を早めます  ');
+  assert public.get_month(t, '2026-11')->>'notice' = '今月は初週だけ締切を早めます', 'FAIL: ひとことが見えない';
+  begin
+    perform public.admin_save_month_notice('wrong', '2026-11', 'x');
+    raise exception 'FAIL: 管理者以外が書けた';
+  exception when sqlstate 'P0001' then null;
+  end;
+  perform public.admin_save_month_notice(a, '2026-11', '');
+  raise notice 'ok: その月のひとこと';
+end $$;
+
 -- パスコード5回失敗でロック
 do $$
 declare r jsonb; i int;

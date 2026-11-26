@@ -31,6 +31,7 @@ export function CalendarPage() {
   return (
     <>
       <StatusCard />
+      {data.notice && <p className="notice-box pre-wrap">{data.notice}</p>}
       <div className="segmented" role="tablist" aria-label="表示の切り替え">
         {(['calendar', 'list'] as const).map((v) => (
           <button

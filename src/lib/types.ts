@@ -86,6 +86,8 @@ export interface MonthData {
   deadline: string;
   now: string;
   is_closed: boolean;
+  /** その月のひとこと（管理者が書く。空なら出さない） */
+  notice?: string;
   requests: OffRequest[];
   long_leaves: LongLeave[];
   notes: DayNote[];

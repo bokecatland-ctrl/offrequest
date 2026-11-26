@@ -18,6 +18,7 @@ const ACTION: Record<string, string> = {
   approve_name_change: '名前の変更を承認',
   reject_name_change: '名前の変更を却下',
   save_month: '月の設定',
+  save_month_notice: 'その月のひとこと',
   save_shift: 'シフト表の掲載',
   delete_shift: 'シフト表の取り下げ',
   publish_month: '月の公開',

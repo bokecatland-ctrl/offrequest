@@ -145,6 +145,8 @@ export const api = {
     rpc('admin_delete_day_capacity', { p_session: session, p_dates: dates }),
   adminDayCapacity: (session: string) =>
     rpc<{ date: string; capacity: number; offs: string[] }[]>('admin_get_day_capacity', { p_session: session }),
+  adminSaveMonthNotice: (session: string, month: string, notice: string) =>
+    rpc('admin_save_month_notice', { p_session: session, p_month: month, p_notice: notice }),
   adminAudit: (session: string, limit = 200) =>
     rpc<AuditEntry[]>('admin_get_audit', { p_session: session, p_limit: limit }),
 };
