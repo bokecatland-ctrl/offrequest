@@ -4,7 +4,7 @@ import { api } from '../../lib/api';
 import { PushSettings } from './PushSettings';
 
 export function staffUrl(token: string): string {
-  return `${window.location.origin}${window.location.pathname}#k=${token}`;
+  return `${window.location.origin}/?k=${token}`;
 }
 
 export function SettingsPanel() {

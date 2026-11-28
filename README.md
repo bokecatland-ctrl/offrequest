@@ -12,7 +12,7 @@
   読み書きはすべて `supabase/migrations/0001_init.sql` の DB 関数を通ります。
 - 「月3日まで」「同じ日2人まで」「締切」「長期有休の月は希望休不可」は、DB 関数の中で
   月ごとのロックをかけて判定します。同時に押されても、先に処理された方だけが通ります。
-- スタッフはログインなし。URL の `#k=…` の部分（推測できないランダムな文字列）を知っている人だけが使えます。
+- スタッフはログインなし。URL の `?k=…` の部分（推測できないランダムな文字列）を知っている人だけが使えます。
   管理者は「URL・設定」から再発行でき、古い URL は使えなくなります。
 - 管理者は、画面上部の「希望休の入力」を約0.7秒長押し → パスコード。5回間違えると15分ロック。
   その端末では30日間、管理者モードが続きます。
@@ -45,7 +45,7 @@
 2. Environment Variables に次の2つを設定してデプロイ
    - `VITE_SUPABASE_URL` … Project URL
    - `VITE_SUPABASE_ANON_KEY` … anon public key
-3. スタッフ用URLは `https://（Vercel のドメイン）/#k=（手順1-3 の文字列）`
+3. スタッフ用URLは `https://（Vercel のドメイン）/?k=（手順1-3 の文字列）`（古い `/#k=…` の形でも開けます）
    - 管理者モードの「URL・設定」からもコピーできます
    - 検索エンジンに載らないよう、`noindex`（meta と `X-Robots-Tag`）と robots.txt を設定済み
 
@@ -106,7 +106,7 @@ psql -U postgres -d offrequest -f supabase/tests/seed_demo.sql   # デモデー�
 PGDATABASE=offrequest npm run dev:local-api   # Supabase の RPC を真似する小さなサーバー（:54321）
 # .env.local: VITE_SUPABASE_URL=http://localhost:54321 / VITE_SUPABASE_ANON_KEY=local
 npm run dev
-# http://localhost:5173/#k=demo0123456789abcdef0123456789ab
+# http://localhost:5173/?k=demo0123456789abcdef0123456789ab
 ```
 
 ## ファイル

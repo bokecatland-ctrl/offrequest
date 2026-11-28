@@ -10,13 +10,23 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link id="app-manifest" rel="manifest" href="/api/manifest" />
     <script>
-      // ホーム画面に追加したときに URL の鍵（#k=…）付きで開けるよう、マニフェストに鍵を渡す
+      // URL の鍵は「?k=…」の形にそろえる（iPhone の「ホーム画面に追加」は「#」より後ろを捨てるため）。
+      // 古い「#k=…」の URL で開いた場合もここで書き換える。ホーム画面用の設定（マニフェスト）にも鍵を渡す。
       (function () {
+        var re = /^[0-9a-z]{16,64}$/i;
+        var q = location.search.match(/[?&]k=([0-9a-z]{16,64})/i);
+        var h = location.hash.match(/[#&]k=([0-9a-z]{16,64})/i);
+        var k = q ? q[1] : h ? h[1] : null;
+        if (!k) {
+          try {
+            k = localStorage.getItem('offreq.token');
+          } catch (e) {}
+        }
+        if (!k || !re.test(k)) return;
         try {
-          var m = location.hash.match(/[#&]k=([0-9a-z]{16,64})/i);
-          var k = m ? m[1] : localStorage.getItem('offreq.token');
-          if (k && /^[0-9a-z]{16,64}$/i.test(k)) document.getElementById('app-manifest').href = '/api/manifest?k=' + k;
+          if (!q || h || q[1] !== k) history.replaceState(null, '', location.pathname + '?k=' + k);
         } catch (e) {}
+        document.getElementById('app-manifest').href = '/api/manifest?k=' + k;
       })();
     </script>
     <meta name="application-name" content="みんなの希望休" />

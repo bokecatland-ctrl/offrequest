@@ -44,18 +44,25 @@ export function useApp(): AppValue {
 }
 
 const TOKEN_RE = /[#&]k=([0-9a-z]{16,})/i;
+const QUERY_TOKEN_RE = /[?&]k=([0-9a-z]{16,})/i;
 
-/** URL の #k=xxxx からトークンを取り出す（なければ前回のものを使う） */
+/** URL の鍵を「?k=…」の形で書いておく（iPhone の「ホーム画面に追加」は「#」より後ろを捨てるため） */
+function writeTokenToUrl(t: string) {
+  window.history.replaceState(null, '', `${window.location.pathname}?k=${t}`);
+}
+
+/** URL の ?k=xxxx（古い形の #k=xxxx も可）からトークンを取り出す（なければ前回のものを使う） */
 function readToken(): string {
-  const m = window.location.hash.match(TOKEN_RE);
+  const m = window.location.search.match(QUERY_TOKEN_RE) ?? window.location.hash.match(TOKEN_RE);
   if (m) {
     save(KEYS.token, m[1]);
+    if (!window.location.search.match(QUERY_TOKEN_RE) || window.location.hash) writeTokenToUrl(m[1]);
     return m[1];
   }
   const saved = load(KEYS.token);
   if (saved) {
-    // ホーム画面に追加したときに同じ URL になるよう、ハッシュに戻しておく
-    window.history.replaceState(null, '', `#k=${saved}`);
+    // ホーム画面に追加したときに同じ URL になるよう、URL に書いておく
+    writeTokenToUrl(saved);
     return saved;
   }
   return '';
@@ -277,7 +284,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // ホーム画面に追加したときの開き先（マニフェスト）も新しい鍵にする
     const link = document.getElementById('app-manifest') as HTMLLinkElement | null;
     if (link) link.href = `/api/manifest?k=${t}`;
-    window.history.replaceState(null, '', `#k=${t}`);
+    writeTokenToUrl(t);
     setTokenState(t);
   }, []);
 
